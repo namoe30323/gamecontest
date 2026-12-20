@@ -165,7 +165,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   </div>
   <button id="go" class="btn" disabled>시작하기</button>
   <button id="skinBtn" class="btn skinBtn">스킨 뽑기</button>
-  <p class="help">조이스틱으로 이동, 진열대 앞에서 훔치기<br>박자를 한 번 듣고 2, 1 뒤에 손 버튼으로 따라 치기<br>판마다 배치와 물건이 바뀌고, 비쌀수록 박자가 어려워요<br>어딘가 있는 뽑기 기계도 찾아보세요</p>
+  <p class="help">조이스틱으로 이동, 진열대 앞에서 훔치기<br>박자를 한 번 듣고 2, 1 뒤에 손 버튼으로 따라 치기<br>판마다 배치와 물건이 바뀌고, 비쌀수록 박자가 어려워요<br>바닥의 스킨 뽑기권(보라)과 뽑기 코인(금색)도 찾아보세요</p>
 </div>
 
 <div id="end" class="screen" hidden>
@@ -229,7 +229,7 @@ const fmt=n=>'₩'+Math.round(n).toLocaleString('ko-KR');
 // [이름, 가격, 색] : 판마다 섞어서 진열
 const FREEZE=[['생수',1000,'#7fd3ff'],['우유',2800,'#ffffff'],['아이스크림',3000,'#ff9ec7'],['냉동만두',7500,'#ffd9a0'],['요구르트',1500,'#ffe0f0'],['콜라',2000,'#d9382c'],['오렌지 주스',2500,'#ff9f1c'],['삼각김밥',1200,'#e8e8e8'],['도시락',4800,'#ffcf7a'],['샌드위치',3500,'#f3d58a'],['치즈',5500,'#ffd23f'],['냉동 피자',9900,'#ff7a3d'],['딸기',12000,'#ff3b5c'],['훈제 연어',18000,'#ff8f6b'],['프리미엄 아이스크림',8900,'#c9a0ff'],['샤인머스캣',25000,'#9be36d']];
 const SHELF=[['컵라면',1500,'#ff7a3d'],['과자',2000,'#ffd23f'],['초콜릿',3500,'#a0603a'],['젤리',1800,'#ff6fae'],['사탕',1200,'#ff9ec7'],['껌',1000,'#7fe0c4'],['커피믹스',6500,'#c48a4a'],['참치캔',4500,'#4f8fd9'],['즉석밥',2200,'#f3efe2'],['라면 묶음',4800,'#ff5a3d'],['건전지',6000,'#5ad17a'],['휴지',5000,'#f3efe2'],['물티슈',2500,'#bfe6ff'],['샴푸',8000,'#6fb7ff'],['치약',3000,'#7fd3ff'],['세제',9800,'#3b7bff'],['우산',7000,'#2f5fd0'],['양말',3000,'#e9e6dc'],['볼펜',1500,'#8a8fb5'],['공책',2000,'#9ad0ff'],['문구 세트',12000,'#7fe0c4'],['인형',18000,'#ffb3c7'],['충전기',15000,'#ffffff'],['장난감 로봇',25000,'#3b7bff'],['보조배터리',29000,'#8a90a8'],['선글라스',35000,'#5d628c'],['무선 이어폰',39000,'#eef0ff'],['화장품',45000,'#ff6fae'],['게임 카드',50000,'#5ad17a'],['피규어',55000,'#ff9f1c'],['향수',68000,'#d6a0ff'],['블록 세트',79000,'#ffd23f'],['한우 선물세트',89000,'#d9382c'],['홍삼 세트',120000,'#c2283f'],['스마트워치',199000,'#b8bdd6'],['게임기',350000,'#e4e8f5']];
-let stations=[];
+let stations=[],pickups=[];
 function mkSt(kind,[name,price,color],x0,y0,x1,y1){const max=kind==='gacha'?2:price>=40000?1:2;
   return{kind,name,price,color,x0,y0,x1,y1,max,stock:max,cd:0,rx:x0*T,ry:y0*T,rw:(x1-x0+1)*T,rh:(y1-y0+1)*T};}
 function buildRound(){const m=genMap();MAP=m.map;RECTS=m.rects;stations=[];
@@ -240,6 +240,8 @@ function buildRound(){const m=genMap();MAP=m.map;RECTS=m.rects;stations=[];
     if(r.kind==='shelf')stations.push(mkSt('shelf',sh[j++%sh.length],r.x,r.y,x1,y1));
     else if(r.kind==='counter')stations.push(mkSt('safe',['카운터 금고',ri(10,20)*10000,'#ffcc33'],r.x,r.y,x1,y1));
     else stations.push(mkSt('gacha',['뽑기 기계',0,'#c77dff'],r.x,r.y,x1,y1));}
+  pickups=[];const spots=[];for(let r=2;r<=14;r++)for(let c=1;c<=22;c++)if(MAP[r][c]==='.'&&!(r>=11&&c>=8&&c<=15))spots.push([c,r]);
+  const nS=Math.random()<.5?1:2,nC=Math.random()<.5?1:2;shuffle(spots).slice(0,nS+nC).forEach(([c,r],i)=>pickups.push({x:c*T+8,y:r*T+11,got:false,kind:i<nS?'skin':'coin'}));
   buildBg();}
 
 // ---------- sprites ----------
@@ -387,11 +389,11 @@ function quitMini(){if(!mini||mini.phase==='result')return;stopMini();tone(262,n
 // ---------- gacha ----------
 const PRIZE_S=[['캐릭터 스티커',2000],['미니 키링',5000],['말랑이',3000],['반짝 반지',8000]],PRIZE_R=[['한정판 피규어',30000],['레어 카드',45000]];
 function rollGacha(){const r=Math.random()*100,pick=a=>a[Math.random()*a.length|0];
-  if(r<35)return{type:'empty',text:'꽝! 빈 캡슐이에요',col:'#b4b9dc'};
-  if(r<63){const [n,p]=pick(PRIZE_S);return{type:'item',price:p,text:`${n} 당첨! +${fmt(p)}`,col:'#5ad17a'};}
-  if(r<77){const [n,p]=pick(PRIZE_R);return{type:'item',price:p,text:`희귀! ${n} +${fmt(p)}`,col:'#6fa8ff'};}
-  if(r<81)return{type:'item',price:150000,big:true,text:'전설! 황금 캡슐 +₩150,000',col:'#ffcc33'};
-  if(r<89)return{type:'time',text:'행운의 모래시계! 시간 +20초',col:'#7fd3ff'};
+  if(r<15)return{type:'empty',text:'꽝! 빈 캡슐이에요',col:'#b4b9dc'};
+  if(r<53){const [n,p]=pick(PRIZE_S);return{type:'item',price:p,text:`${n} 당첨! +${fmt(p)}`,col:'#5ad17a'};}
+  if(r<71){const [n,p]=pick(PRIZE_R);return{type:'item',price:p,text:`희귀! ${n} +${fmt(p)}`,col:'#6fa8ff'};}
+  if(r<76)return{type:'item',price:150000,big:true,text:'전설! 황금 캡슐 +₩150,000',col:'#ffcc33'};
+  if(r<88)return{type:'time',text:'행운의 모래시계! 시간 +20초',col:'#7fd3ff'};
   return{type:'noise',text:'덜컹! 소리를 듣고 직원이 와요',col:'#ff5b6b'};}
 function startGacha(s){initAudio();s.stock--;const t=now(),osc=[];
   for(let i=0;i<10;i++){const o=tone(520+(i%2)*90,t+i*.12,.04,'square',.1);if(o)osc.push(o);}
@@ -465,6 +467,8 @@ function update(dt){
   if(!mini&&!gacha){ix=joy.x+K.r-K.l;iy=joy.y+K.d-K.u;const m=Math.hypot(ix,iy);if(m<.18){ix=iy=0;}else if(m>1){ix/=m;iy/=m;}}
   const nx=P.x+ix*62*dt,ny=P.y+iy*62*dt;if(!blocked(nx,P.y))P.x=nx;if(!blocked(P.x,ny))P.y=ny;
   P.moving=ix!==0||iy!==0;if(P.moving){P.ft+=dt;if(P.ft>.15){P.ft=0;P.frame^=1;}}if(Math.abs(ix)>.2)P.face=ix<0?-1:1;
+  for(const k of pickups)if(!k.got&&Math.hypot(k.x-P.x,k.y-P.y)<11){k.got=true;if(k.kind==='coin'){const gm=stations.find(s=>s.kind==='gacha');if(gm)gm.stock++;toast('뽑기 코인을 주웠다! 뽑기 기계 +1번','gold');jingle([1319,1568,1319,1976],.06,'square',.1);}
+    else{skinData.tickets++;saveSkins();renderSkins();toast('스킨 뽑기권을 주웠다! +1장','gold');jingle([988,1319,1760],.07,'triangle',.14);}}
   updateEmp(dt);
   if(mini)updateMini();if(gacha)updateGacha(dt);}
 
@@ -499,6 +503,13 @@ function render(ts){const t=ts/1000,cw=innerWidth,ch=innerHeight,portrait=ch>cw;
   camX=camAxis(P.x,MW,0,cw);camY=camAxis(P.y-8,MH,top,bottom);
   camX=Math.round(camX*Z*dpr)/(Z*dpr);camY=Math.round(camY*Z*dpr)/(Z*dpr);
   g.drawImage(bg,0,0);drawProducts();
+  for(const k of pickups){if(k.got)continue;const x=Math.round(k.x-5),y=Math.round(k.y-8+Math.sin(t*3+k.x)*1.2);
+    if(k.kind==='coin'){g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x+1,Math.round(k.y-1),9,2);g.fillStyle='#000';g.fillRect(x+2,y-1,6,9);g.fillRect(x+1,y,8,7);g.fillRect(x,y+1,10,5);
+      g.fillStyle='#c98a00';g.fillRect(x+2,y,6,7);g.fillRect(x+1,y+1,8,5);g.fillStyle='#ffd23f';g.fillRect(x+3,y+1,4,5);g.fillRect(x+2,y+2,6,3);
+      g.fillStyle='#c98a00';g.fillRect(x+4,y+2,2,3);g.fillStyle='#fff';g.fillRect(x+3,y+1,1,1);
+      if((t*4+k.x|0)%3===0){g.fillStyle='#fff6c9';g.fillRect(x+10,y-3,1,3);g.fillRect(x+9,y-2,3,1);}continue;}
+    g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x+1,Math.round(k.y-1),9,2);g.fillStyle='#000';g.fillRect(x-1,y-1,12,8);g.fillStyle='#c77dff';g.fillRect(x,y,10,6);
+    g.fillStyle='#8a3fd1';g.fillRect(x+3,y,1,6);g.fillStyle='#fff';g.fillRect(x+6,y+2,2,2);if((t*4+k.x|0)%3===0){g.fillStyle='#fff6c9';g.fillRect(x+10,y-3,1,3);g.fillRect(x+9,y-2,3,1);}}
   g.fillStyle='#1e8f4a';g.fillRect(11*T+6,14*T+12,12,4);g.fillStyle='#8ff5b5';g.fillRect(11*T+8,14*T+13,8,2);
   const ents=[];
   const up=scene&&police.length&&scene.type!=='escape';
@@ -509,7 +520,7 @@ function render(ts){const t=ts/1000,cw=innerWidth,ch=innerHeight,portrait=ch>cw;
   if(cars){car(6*T,17*T+2,t);car(16*T,17*T+2,t+.08);}
   if(dark>0){dk.globalCompositeOperation='source-over';dk.clearRect(0,0,MW,MH);dk.fillStyle=`rgba(4,5,12,${dark})`;dk.fillRect(0,0,MW,MH);
     dk.globalCompositeOperation='destination-out';hole(P.x,P.y-7,LIGHT,1);if(emp)hole(emp.x+emp.face*4,emp.y-8,20,.85);hole(12*T,14*T+14,12,.6);
-    for(let i=0;i<4;i++)hole((3+i*5.5)*T,1.5*T,13,.25);for(const s of stations)if(s.kind==='gacha'&&s.stock>0)hole(s.rx+8,s.ry+6,15,.5);g.drawImage(dkC,0,0);}
+    for(let i=0;i<4;i++)hole((3+i*5.5)*T,1.5*T,13,.25);for(const s of stations)if(s.kind==='gacha'&&s.stock>0)hole(s.rx+8,s.ry+6,15,.5);for(const k of pickups)if(!k.got)hole(k.x,k.y-5,11,.45);g.drawImage(dkC,0,0);}
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#05060c';ctx.fillRect(0,0,cv.width,cv.height);ctx.imageSmoothingEnabled=false;
   const k=Z*dpr;ctx.setTransform(k,0,0,k,-camX*k,-camY*k);ctx.drawImage(art,0,0);
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -607,7 +618,7 @@ let rolling=false;
 function renderSkins(){const sel=SKINS.find(s=>s.id===skinData.sel)||SKINS[0],roll=$('#skRoll');
   if(!rolling){drawSkin($('#skPrev'),sel.id,true);$('#skName').textContent=sel.name;const rr=$('#skRar');rr.textContent=RAR[sel.r].n+' · 지금 입고 있어요';rr.style.color=RAR[sel.r].c;}
   roll.innerHTML=`스킨 뽑기<small>뽑기권 ${skinData.tickets}장</small>`;roll.disabled=rolling||skinData.tickets<=0;
-  $('#skinBtn').textContent=`스킨 뽑기 · 뽑기권 ${skinData.tickets}장`;$('#skCount').textContent=`${skinData.owned.length} / ${SKINS.length}개 모음 · 탈출에 성공하면 뽑기권 1장`;
+  $('#skinBtn').textContent=`스킨 뽑기 · 뽑기권 ${skinData.tickets}장`;$('#skCount').textContent=`${skinData.owned.length} / ${SKINS.length}개 모음 · 탈출하거나 가게에서 주우면 뽑기권 +1장`;
   const grid=$('#skGrid');grid.textContent='';
   SKINS.forEach(s=>{const own=skinData.owned.includes(s.id),b=document.createElement('button');b.className='sk'+(s.id===skinData.sel?' on':'')+(own?'':' lock');b.disabled=!own||rolling;
     const cv=document.createElement('canvas');drawSkin(cv,s.id,own);const nm=document.createElement('span');nm.textContent=own?s.name:'???';
